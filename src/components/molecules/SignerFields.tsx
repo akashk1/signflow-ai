@@ -10,8 +10,14 @@ import { cx } from "@/lib/cx";
 /** A completed field: the stamped image or the typed text. */
 export function FieldValue({ field, value, style }: { field: Field; value: string; style: CSSProperties }) {
   if (value.startsWith("data:image")) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={value} alt={FIELD_LABELS[field.type]} className="absolute object-contain object-left" style={style} />;
+    // The box takes the field's size; the image scales inside it, keeping its aspect ratio.
+    // (An <img> ignores `inset: 0`, so it must not be the positioned element itself.)
+    return (
+      <span className="absolute overflow-hidden" style={style}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={value} alt={FIELD_LABELS[field.type]} className="h-full w-full object-contain object-left" />
+      </span>
+    );
   }
   return (
     <span className="absolute flex items-center truncate px-1 text-[12px] text-slate-900" style={style}>

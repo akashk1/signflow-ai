@@ -3,6 +3,8 @@ import { findBySignerToken, readPdf, sha256, updateDocument, writePdf } from "@/
 import { flattenSignedPdf } from "@/lib/flatten";
 import { waitingOn } from "@/lib/signing";
 import { fail, json, toSignerView } from "@/lib/http";
+import { appUrl } from "@/lib/email";
+import { emailSignedCopies, inviteSignersWhoseTurnItIs } from "@/lib/notify";
 
 export const runtime = "nodejs";
 type Ctx = { params: Promise<{ token: string }> };
@@ -72,7 +74,10 @@ export async function POST(req: Request, { params }: Ctx) {
       await writePdf(d.id, "signed", signed);
       d.signedHash = sha256(signed);
     });
+    await emailSignedCopies(doc.id, appUrl(req.url));
     return json({ ok: true, completed: true, doc: finished && toSignerView(finished, found.signer.id) });
   }
+  // It's the next signer's turn now.
+  await inviteSignersWhoseTurnItIs(doc.id, appUrl(req.url));
   return json({ ok: true, completed: false });
 }

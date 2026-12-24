@@ -6,7 +6,7 @@ export function AuditTimeline({ events }: { events: AuditEvent[] }) {
     <ol className="space-y-2 border-l border-slate-200 pl-3">
       {[...events].reverse().map((e, i) => (
         <li key={i} className="text-xs">
-          <p>
+          <p className={e.action === "email_failed" ? "text-rose-600" : undefined}>
             <span className="font-medium capitalize">{e.action.replace("_", " ")}</span> · {e.actor}
           </p>
           <p className="text-slate-400">

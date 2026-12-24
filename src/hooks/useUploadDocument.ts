@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+const MAX_BYTES = 15 * 1024 * 1024;
 const SAMPLE = { url: "/samples/freelance-agreement.pdf", name: "Freelance Services Agreement.pdf" };
 
 /** Uploads a PDF and opens it in the editor. */
@@ -12,18 +13,21 @@ export function useUploadDocument() {
   const [error, setError] = useState<string | null>(null);
 
   async function upload(file: File) {
-    setBusy(true);
     setError(null);
+    // Checked here too, so a big file fails fast instead of after the whole upload.
+    if (file.size > MAX_BYTES) return setError("PDF must be 15 MB or smaller.");
+    setBusy(true);
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch("/api/documents", { method: "POST", body: form });
-    const data = await res.json();
-    if (!res.ok) {
+    try {
+      const res = await fetch("/api/documents", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Upload failed.");
+      router.push(`/documents/${data.id}`);
+    } catch (err) {
       setBusy(false);
-      setError(data.error ?? "Upload failed");
-      return;
+      setError(err instanceof Error ? err.message : "Upload failed");
     }
-    router.push(`/documents/${data.id}`);
   }
 
   async function uploadSample() {

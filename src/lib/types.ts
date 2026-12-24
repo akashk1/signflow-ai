@@ -28,6 +28,8 @@ export interface Signer {
   token: string;
   status: SignerStatus;
   signedAt?: string;
+  /** When the signing invite was emailed, if it was. */
+  invitedAt?: string;
   color: string;
 }
 
@@ -35,7 +37,7 @@ export type DocumentStatus = "draft" | "sent" | "completed";
 
 export interface AuditEvent {
   at: string;
-  action: "created" | "fields_detected" | "sent" | "viewed" | "signed" | "completed";
+  action: "created" | "fields_detected" | "sent" | "emailed" | "email_failed" | "viewed" | "signed" | "completed";
   actor: string;
   detail?: string;
 }
