@@ -1,0 +1,47 @@
+import { nanoid } from "nanoid";
+import { listDocuments, saveDocument, sha256, writePdf } from "@/lib/store";
+import { countPages } from "@/lib/pdf-text";
+import { fail, json } from "@/lib/http";
+import type { SignDocument } from "@/lib/types";
+
+export const runtime = "nodejs";
+const MAX_BYTES = 15 * 1024 * 1024;
+
+export async function GET() {
+  return json(await listDocuments());
+}
+
+export async function POST(req: Request) {
+  const form = await req.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) return fail("Attach a PDF file.");
+  if (file.size > MAX_BYTES) return fail("PDF must be 15 MB or smaller.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") return fail("That file is not a PDF.");
+
+  let pageCount: number;
+  try {
+    pageCount = await countPages(bytes);
+  } catch {
+    return fail("Could not read this PDF. It may be encrypted or damaged.");
+  }
+
+  const id = nanoid(12);
+  const now = new Date().toISOString();
+  await writePdf(id, "original", bytes);
+  const doc: SignDocument = {
+    id,
+    title: file.name.replace(/\.pdf$/i, ""),
+    fileName: file.name,
+    pageCount,
+    status: "draft",
+    createdAt: now,
+    updatedAt: now,
+    originalHash: sha256(bytes),
+    signers: [],
+    fields: [],
+    audit: [{ at: now, action: "created", actor: "Sender", detail: file.name }],
+  };
+  await saveDocument(doc);
+  return json(doc, 201);
+}
