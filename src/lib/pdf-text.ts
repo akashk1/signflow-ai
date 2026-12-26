@@ -18,9 +18,21 @@ export interface PageText {
   items: TextItem[];
 }
 
+/**
+ * Loads pdf.js and runs its worker on this thread. pdf.js would otherwise import the worker from a
+ * path built at runtime, which Vercel's file tracing can't see, so the file was missing once deployed
+ * and every PDF failed to open. Importing it here by name makes the build include it.
+ */
+async function loadPdfJs() {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const g = globalThis as { pdfjsWorker?: unknown };
+  g.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
+  return pdfjs;
+}
+
 /** Extracts every text run with its position, using pdf.js on the server. */
 export async function extractText(bytes: Uint8Array): Promise<PageText[]> {
-  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { getDocument } = await loadPdfJs();
   // pdf.js takes ownership of the buffer, so hand it a copy.
   const pdf = await getDocument({ data: bytes.slice(), useSystemFonts: true, isEvalSupported: false }).promise;
   const pages: PageText[] = [];
@@ -49,7 +61,7 @@ export async function extractText(bytes: Uint8Array): Promise<PageText[]> {
 }
 
 export async function countPages(bytes: Uint8Array) {
-  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { getDocument } = await loadPdfJs();
   const pdf = await getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
   const n = pdf.numPages;
   await pdf.destroy();
