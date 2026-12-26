@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-const MAX_BYTES = 15 * 1024 * 1024;
+// Vercel rejects request bodies over 4.5 MB, so uploads stop at 4 MB.
+const MAX_BYTES = 4 * 1024 * 1024;
 const SAMPLE = { url: "/samples/freelance-agreement.pdf", name: "Freelance Services Agreement.pdf" };
 
 /** Uploads a PDF and opens it in the editor. */
@@ -15,7 +16,7 @@ export function useUploadDocument() {
   async function upload(file: File) {
     setError(null);
     // Checked here too, so a big file fails fast instead of after the whole upload.
-    if (file.size > MAX_BYTES) return setError("PDF must be 15 MB or smaller.");
+    if (file.size > MAX_BYTES) return setError("PDF must be 4 MB or smaller.");
     setBusy(true);
     const form = new FormData();
     form.append("file", file);

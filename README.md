@@ -32,7 +32,7 @@ Every AI response is labelled "AI-generated, not legal advice". Blocked or cut-o
 - **Resend** for signing emails
 - **@google/genai** (Gemini) with JSON-schema output and streaming
 - **Zod** for API input validation and AI output schemas
-- A small JSON-file store in `data/` (swap for Postgres + S3 in production)
+- **MongoDB + GridFS** for storage when `MONGODB_URI` is set, or a JSON-file store in `data/` for local development
 
 ## Getting started
 
@@ -64,6 +64,25 @@ Add `RESEND_API_KEY` from [Resend](https://resend.com/api-keys) to `.env.local` 
 
 Resend's built-in test sender (`onboarding@resend.dev`) only delivers to the email address of your Resend account, so you can try it by giving a signer your own address. To email anyone else, verify a domain in Resend and set `EMAIL_FROM` to an address on it. Without a key, nothing is emailed and the editor shows each signer's link to copy.
 
+## Deploying for free (Vercel + MongoDB Atlas)
+
+Vercel has no persistent disk, so a deployed app needs MongoDB.
+
+1. **MongoDB Atlas.** Create a free M0 cluster at [mongodb.com/atlas](https://www.mongodb.com/cloud/atlas/register). Under **Database Access**, add a user with a password. Under **Network Access**, allow `0.0.0.0/0`, because Vercel's IP addresses change. Then click **Connect → Drivers** and copy the connection string.
+2. **Vercel.** Import the GitHub repo at [vercel.com/new](https://vercel.com/new) (Hobby plan). Under **Environment Variables**, add:
+
+   | Variable | Value |
+   | --- | --- |
+   | `MONGODB_URI` | The Atlas connection string, with your database user's password filled in |
+   | `SENDER_PASSWORD` | A long password you choose. You enter it to open the dashboard |
+   | `GEMINI_API_KEY` | Your Gemini key |
+   | `RESEND_API_KEY` | Your Resend key (optional) |
+   | `APP_URL` | Your Vercel address, e.g. `https://signflow-ai.vercel.app` (optional: set it after the first deploy) |
+
+3. Deploy. The app creates its collections and indexes the first time it runs.
+
+On Vercel, uploads are limited to 4 MB (Vercel caps request bodies at 4.5 MB). Downloads are streamed, so signed PDFs aren't capped.
+
 ## Project structure
 
 The UI follows **atomic design**: small building blocks are combined into bigger ones, and the logic lives in hooks so components stay small and focused on presentation.
@@ -92,7 +111,7 @@ src/
     api/                             Route handlers (documents, signing, AI)
   lib/
     ai.ts          All Gemini calls        pdf-text.ts   Server-side text + coordinates
-    flatten.ts     Stamp fields + certificate   store.ts  JSON-file storage with serialized writes
+    flatten.ts     Stamp fields + certificate   store.ts  Picks MongoDB or file storage (storage/)
     fields.ts      Field labels, icons, sizes   signature-image.ts  Signature to PNG helpers
     email.ts       Resend emails + templates    notify.ts     Who gets emailed, and when
 scripts/
@@ -108,7 +127,7 @@ Each level only imports from levels below it (atoms ← molecules ← organisms 
 - **Drafts are editable, sent documents are not.** After sending, the layout is locked so what people sign is what was prepared.
 
 ## Limitations and next steps
-- No sender accounts: anyone with the app URL can see the dashboard. Add auth (e.g. NextAuth) before deploying.
+- One shared sender password (`SENDER_PASSWORD`) instead of user accounts. Without it, anyone with the app URL can see the dashboard.
 - Emails go out when it's a signer's turn, but there are no reminders or "resend invite" button yet.
 - Scanned PDFs have no text layer, so field detection asks you to place fields by hand. Gemini's vision could cover this case.
 - Rotated PDF pages aren't handled when flattening.

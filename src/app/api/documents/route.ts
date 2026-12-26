@@ -5,7 +5,8 @@ import { fail, json } from "@/lib/http";
 import type { SignDocument } from "@/lib/types";
 
 export const runtime = "nodejs";
-const MAX_BYTES = 15 * 1024 * 1024;
+// Vercel rejects request bodies over 4.5 MB, so uploads stop at 4 MB.
+const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function GET() {
   return json(await listDocuments());
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) return fail("Attach a PDF file.");
-  if (file.size > MAX_BYTES) return fail("PDF must be 15 MB or smaller.");
+  if (file.size > MAX_BYTES) return fail("PDF must be 4 MB or smaller.");
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") return fail("That file is not a PDF.");
 
