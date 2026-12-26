@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { nanoid } from "nanoid";
-import { getDocument, updateDocument } from "@/lib/store";
+import { updateDocument } from "@/lib/store";
+import { getVisibleDocument } from "@/lib/viewer";
 import { fail, json } from "@/lib/http";
 import { FIELD_TYPES, SIGNER_COLORS } from "@/lib/types";
 
@@ -8,7 +9,7 @@ export const runtime = "nodejs";
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, { params }: Ctx) {
-  const doc = await getDocument((await params).id);
+  const doc = await getVisibleDocument((await params).id);
   return doc ? json(doc) : fail("Not found", 404);
 }
 
@@ -46,7 +47,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const body = parsed.data;
   let error: string | null = null;
 
-  const doc = await updateDocument((await params).id, (doc) => {
+  const id = (await params).id;
+  if (!(await getVisibleDocument(id))) return fail("Not found", 404);
+  const doc = await updateDocument(id, (doc) => {
     if (doc.status !== "draft") {
       error = "This document has already been sent.";
       return;

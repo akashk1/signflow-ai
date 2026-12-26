@@ -36,7 +36,8 @@ async function record(id: string, sent: Sent[]) {
 export async function inviteSignersWhoseTurnItIs(id: string, baseUrl: string) {
   if (!emailEnabled()) return;
   const doc = await getDocument(id);
-  if (!doc || doc.status !== "sent") return;
+  // Demo visitors' documents never send email, so nobody can use the app to mail strangers.
+  if (!doc || doc.status !== "sent" || doc.workspaceId) return;
   const targets = due(doc);
   const results = await Promise.all(targets.map((s) => sendSigningInvite(doc, s, baseUrl)));
   await record(
@@ -48,7 +49,7 @@ export async function inviteSignersWhoseTurnItIs(id: string, baseUrl: string) {
 export async function emailSignedCopies(id: string, baseUrl: string) {
   if (!emailEnabled()) return;
   const doc = await getDocument(id);
-  if (!doc || doc.status !== "completed") return;
+  if (!doc || doc.status !== "completed" || doc.workspaceId) return;
   const results = await sendCompletedCopies(doc, baseUrl);
   await record(
     id,

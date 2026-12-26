@@ -1,10 +1,20 @@
 /**
- * The sender password. With SENDER_PASSWORD set, the dashboard, the editor and their APIs need a
- * session cookie; signer links (/sign/*) stay open, since the token in the link is the signer's key.
+ * Who may use the sender side (dashboard, editor and their APIs). Signer links (/sign/*) are always
+ * open, since the token in the link is the signer's key.
+ *
+ * - The owner: signed in with SENDER_PASSWORD, or anyone when there's no password and no demo.
+ * - Demo visitors (DEMO_MODE=true): no login. Each browser gets a random workspace id in a cookie
+ *   and only sees the documents made in that workspace.
+ *
  * Uses Web Crypto only, so it runs in middleware (Edge) as well as in Node routes.
  */
 export const SESSION_COOKIE = "signflow_sender";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+export const WORKSPACE_COOKIE = "signflow_workspace";
+export const WORKSPACE_MAX_AGE = 60 * 60 * 24 * 365;
+
+export const demoMode = () => process.env.DEMO_MODE?.trim().toLowerCase() === "true";
+export const isWorkspaceId = (v: string | undefined): v is string => !!v && /^[0-9a-f-]{36}$/.test(v);
 
 export const senderPassword = () => process.env.SENDER_PASSWORD?.trim() || "";
 export const passwordRequired = () => senderPassword() !== "";
@@ -29,8 +39,9 @@ export function safeEqual(a: string, b: string) {
 /** The cookie value. Derived from the password, so changing the password signs everyone out. */
 export const sessionValue = () => hmacHex(senderPassword(), "signflow-sender-v1");
 
-export async function isSignedIn(cookieValue: string | undefined) {
-  if (!passwordRequired()) return true;
+/** Whether this session cookie belongs to the owner. */
+export async function isOwner(cookieValue: string | undefined) {
+  if (!passwordRequired()) return !demoMode();
   return !!cookieValue && safeEqual(cookieValue, await sessionValue());
 }
 

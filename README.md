@@ -77,9 +77,19 @@ Vercel has no persistent disk, so a deployed app needs MongoDB.
    | `SENDER_PASSWORD` | A long password you choose. You enter it to open the dashboard |
    | `GEMINI_API_KEY` | Your Gemini key |
    | `RESEND_API_KEY` | Your Resend key (optional) |
-   | `APP_URL` | Your Vercel address, e.g. `https://signflow-ai.vercel.app` (optional: set it after the first deploy) |
+   | `DEMO_MODE` | `true` for a public demo without a password (optional, see below) |
+| `APP_URL` | Your Vercel address, e.g. `https://signflow-ai.vercel.app` (optional: set it after the first deploy) |
 
 3. Deploy. The app creates its collections and indexes the first time it runs.
+
+### Public demo mode
+
+Set `DEMO_MODE=true` to let anyone try the app without a password, for example from a portfolio link:
+
+- Each visitor gets a private workspace tied to their browser (a random id in a cookie) and only sees the documents they uploaded.
+- No email is sent for demo documents; visitors copy signer links from the editor.
+- Each visitor can make 5 uploads and 25 AI requests a day and keep 15 documents. All visitors together share caps of 100 uploads and 300 AI requests a day, since clearing cookies gives anyone a new workspace.
+- With `SENDER_PASSWORD` set too, you sign in at `/login` (the header shows **Owner sign in**) and see every document, without limits. Your own documents still send email.
 
 On Vercel, uploads are limited to 4 MB (Vercel caps request bodies at 4.5 MB). Downloads are streamed, so signed PDFs aren't capped.
 

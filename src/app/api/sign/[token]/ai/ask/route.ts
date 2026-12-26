@@ -2,6 +2,7 @@ import { z } from "zod";
 import { findBySignerToken, readPdf } from "@/lib/store";
 import { askDocument } from "@/lib/ai";
 import { fail } from "@/lib/http";
+import { checkDemoLimit } from "@/lib/viewer";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -20,6 +21,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (!found || found.doc.status === "draft") return fail("Not found", 404);
   const parsed = AskSchema.safeParse(await req.json());
   if (!parsed.success) return fail("Ask a question (up to 1000 characters).");
+  const limited = await checkDemoLimit("ai", found.doc.workspaceId);
+  if (limited) return fail(limited, 429);
 
   const bytes = await readPdf(found.doc.id, "original");
   const encoder = new TextEncoder();

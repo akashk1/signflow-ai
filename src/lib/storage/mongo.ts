@@ -21,6 +21,12 @@ const MAX_RETRIES = 5;
 // and shared, rather than opened per request.
 const g = globalThis as typeof globalThis & { __signflowMongo?: Promise<Db> };
 
+interface CounterRecord {
+  _id: string;
+  count: number;
+  expiresAt: Date;
+}
+
 function connect(): Promise<Db> {
   g.__signflowMongo ??= (async () => {
     const client = new MongoClient(process.env.MONGODB_URI!, {
@@ -50,7 +56,10 @@ async function ensureIndexes(db: Db) {
       unique: true,
       partialFilterExpression: { "signers.token": { $exists: true } },
     },
+    { key: { workspaceId: 1, createdAt: -1 }, name: "workspace_createdAt", sparse: true },
   ]);
+  // Mongo deletes usage counters by itself once they expire.
+  await db.collection("counters").createIndex({ expiresAt: 1 }, { name: "expires", expireAfterSeconds: 0 });
 }
 
 const documents = async (): Promise<Collection<DocumentRecord>> => (await connect()).collection<DocumentRecord>("documents");
@@ -71,8 +80,9 @@ async function findPdf(id: string, kind: PdfKind) {
 export const mongoStorage: Storage = {
   name: "MongoDB + GridFS",
 
-  async listDocuments() {
-    return (await (await documents()).find({}, PUBLIC).sort({ createdAt: -1 }).limit(200).toArray()) as SignDocument[];
+  async listDocuments(filter = {}) {
+    const query = filter.workspaceId ? { workspaceId: filter.workspaceId } : {};
+    return (await (await documents()).find(query, PUBLIC).sort({ createdAt: -1 }).limit(200).toArray()) as SignDocument[];
   },
 
   async getDocument(id) {
@@ -140,5 +150,15 @@ export const mongoStorage: Storage = {
     if (!found) return null;
     const stream = Readable.toWeb(found.bucket.openDownloadStream(found.file._id)) as ReadableStream<Uint8Array>;
     return { stream, size: found.file.length };
+  },
+
+  async takeFromLimit(key, limit, ttlSeconds) {
+    const counters = (await connect()).collection<CounterRecord>("counters");
+    const record = await counters.findOneAndUpdate(
+      { _id: key },
+      { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(Date.now() + ttlSeconds * 1000) } },
+      { upsert: true, returnDocument: "after" },
+    );
+    return (record?.count ?? 1) <= limit;
   },
 };

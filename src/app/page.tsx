@@ -1,11 +1,14 @@
 import { listDocuments } from "@/lib/store";
+import { DEMO_LIMITS, DEMO_MAX_DOCUMENTS, getViewer } from "@/lib/viewer";
 import { DocumentListItem } from "@/components/molecules";
 import { UploadDropzone } from "@/components/organisms";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const docs = await listDocuments();
+  const viewer = await getViewer();
+  const isVisitor = viewer?.kind === "visitor";
+  const docs = await listDocuments(isVisitor ? { workspaceId: viewer.workspaceId } : undefined);
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
       <section className="mb-10">
@@ -15,6 +18,15 @@ export default async function Home() {
           that answers questions with links to the exact page.
         </p>
       </section>
+
+      {isVisitor && (
+        <p className="mb-6 rounded-xl bg-indigo-50 p-4 text-sm text-indigo-900 ring-1 ring-indigo-100">
+          <strong>You&apos;re using the demo.</strong> Documents you upload are only visible in this browser. Emails are
+          turned off, so copy each signer&apos;s link from the editor to try signing. Each visitor gets{" "}
+          {DEMO_LIMITS.upload.perVisitor} uploads and {DEMO_LIMITS.ai.perVisitor} AI actions a day, and up to{" "}
+          {DEMO_MAX_DOCUMENTS} documents.
+        </p>
+      )}
 
       <UploadDropzone />
 

@@ -1,7 +1,10 @@
 import Link from "next/link";
 
-/** `signedIn` only decides whether Sign out shows; the middleware does the real check. */
-export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
+/**
+ * `account` only decides which link shows: Sign out for the owner, a sign-in link for demo visitors.
+ * The middleware and routes do the real checks.
+ */
+export function SiteHeader({ account = "none" }: { account?: "owner" | "visitor" | "none" }) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
@@ -13,7 +16,12 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
           <Link href="/" className="hover:text-slate-900">
             Documents
           </Link>
-          {signedIn && (
+          {account === "visitor" && (
+            <Link href="/login" className="hover:text-slate-900">
+              Owner sign in
+            </Link>
+          )}
+          {account === "owner" && (
             <form method="post" action="/api/auth/logout">
               <button type="submit" className="hover:text-slate-900">
                 Sign out

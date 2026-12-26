@@ -11,7 +11,8 @@ export interface PdfStream {
 /** Everything the app stores. Both backends behave the same, so routes never know which one is in use. */
 export interface Storage {
   readonly name: string;
-  listDocuments(): Promise<SignDocument[]>;
+  /** Newest first. With a workspace, only that demo visitor's documents. */
+  listDocuments(filter?: { workspaceId?: string }): Promise<SignDocument[]>;
   getDocument(id: string): Promise<SignDocument | null>;
   findBySignerToken(token: string): Promise<{ doc: SignDocument; signer: Signer } | null>;
   saveDocument(doc: SignDocument): Promise<SignDocument>;
@@ -21,6 +22,11 @@ export interface Storage {
   readPdf(id: string, kind: PdfKind): Promise<Uint8Array>;
   /** Null if that PDF doesn't exist. */
   openPdf(id: string, kind: PdfKind): Promise<PdfStream | null>;
+  /**
+   * Counts one use of `key` and says whether it's still within `limit`. Each key expires after
+   * `ttlSeconds`, so a key with the date in it gives a daily limit.
+   */
+  takeFromLimit(key: string, limit: number, ttlSeconds: number): Promise<boolean>;
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;

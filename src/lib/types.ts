@@ -67,6 +67,8 @@ export interface SignDocument {
   fields: Field[];
   insights?: DocumentInsights;
   audit: AuditEvent[];
+  /** Set on documents made by a public-demo visitor (DEMO_MODE); only that visitor and the owner see them. */
+  workspaceId?: string;
 }
 
 export const SIGNER_COLORS = ["#4f46e5", "#0891b2", "#db2777", "#ea580c", "#16a34a", "#7c3aed"];

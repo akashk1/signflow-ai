@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { SiteHeader } from "@/components/organisms";
-import { SESSION_COOKIE, passwordRequired } from "@/lib/session";
+import { passwordRequired } from "@/lib/session";
+import { getViewer } from "@/lib/viewer";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,11 +10,13 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const signedIn = passwordRequired() && (await cookies()).has(SESSION_COOKIE);
+  const viewer = await getViewer();
+  // Sign out only makes sense with a password; demo visitors get a way in for the owner instead.
+  const account = !passwordRequired() ? "none" : viewer?.kind === "owner" ? "owner" : viewer ? "visitor" : "none";
   return (
     <html lang="en">
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
-        <SiteHeader signedIn={signedIn} />
+        <SiteHeader account={account} />
         {children}
       </body>
     </html>

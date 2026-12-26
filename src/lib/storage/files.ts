@@ -17,7 +17,11 @@ const DB_PATH = path.join(DATA_DIR, "db.json");
 
 // Next.js can load this module once per route, so the write queue lives on globalThis
 // to make every route share it.
-const g = globalThis as typeof globalThis & { __signflowQueue?: Promise<unknown> };
+const g = globalThis as typeof globalThis & {
+  __signflowQueue?: Promise<unknown>;
+  // Usage counters only need to last while the dev server runs, so they stay in memory.
+  __signflowCounters?: Map<string, { count: number; expiresAt: number }>;
+};
 g.__signflowQueue ??= Promise.resolve();
 
 async function ensureDirs() {
@@ -57,8 +61,8 @@ function pdfPath(id: string, kind: PdfKind) {
 export const fileStorage: Storage = {
   name: "local files (data/)",
 
-  async listDocuments() {
-    const docs = await readAll();
+  async listDocuments(filter = {}) {
+    const docs = (await readAll()).filter((d) => !filter.workspaceId || d.workspaceId === filter.workspaceId);
     return docs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
 
@@ -117,5 +121,14 @@ export const fileStorage: Storage = {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw err;
     }
+  },
+
+  async takeFromLimit(key, limit, ttlSeconds) {
+    const counters = (g.__signflowCounters ??= new Map());
+    const now = Date.now();
+    let entry = counters.get(key);
+    if (!entry || entry.expiresAt <= now) counters.set(key, (entry = { count: 0, expiresAt: now + ttlSeconds * 1000 }));
+    entry.count += 1;
+    return entry.count <= limit;
   },
 };

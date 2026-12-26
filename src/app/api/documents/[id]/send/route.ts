@@ -1,5 +1,6 @@
 import { getDocument, updateDocument } from "@/lib/store";
 import { fail, json } from "@/lib/http";
+import { getVisibleDocument } from "@/lib/viewer";
 import { appUrl } from "@/lib/email";
 import { inviteSignersWhoseTurnItIs, looksLikeEmail } from "@/lib/notify";
 
@@ -7,7 +8,9 @@ export const runtime = "nodejs";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   let error: string | null = null;
-  const doc = await updateDocument((await params).id, (doc) => {
+  const id = (await params).id;
+  if (!(await getVisibleDocument(id))) return fail("Not found", 404);
+  const doc = await updateDocument(id, (doc) => {
     if (doc.status !== "draft") return void (error = "Already sent.");
     if (!doc.signers.length) return void (error = "Add at least one signer.");
     if (doc.signers.some((s) => !s.name.trim())) return void (error = "Every signer needs a name.");

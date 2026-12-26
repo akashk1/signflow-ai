@@ -14,7 +14,7 @@ const storage = process.env.MONGODB_URI?.trim() ? mongoStorage : fileStorage;
 
 export const storageName = storage.name;
 
-export const listDocuments = () => storage.listDocuments();
+export const listDocuments = (filter?: { workspaceId?: string }) => storage.listDocuments(filter);
 export const getDocument = (id: string) => storage.getDocument(id);
 export const findBySignerToken = (token: string) => storage.findBySignerToken(token);
 export const saveDocument = (doc: SignDocument) => storage.saveDocument(doc);
@@ -27,6 +27,9 @@ export const writePdf = (id: string, kind: PdfKind, bytes: Uint8Array) => storag
 export const readPdf = (id: string, kind: PdfKind) => storage.readPdf(id, kind);
 /** For downloads: a stream, so large PDFs don't hit the 4.5 MB response limit on Vercel. Null if missing. */
 export const openPdf = (id: string, kind: PdfKind) => storage.openPdf(id, kind);
+
+export const takeFromLimit = (key: string, limit: number, ttlSeconds: number) =>
+  storage.takeFromLimit(key, limit, ttlSeconds);
 
 export function sha256(bytes: Uint8Array) {
   return crypto.createHash("sha256").update(bytes).digest("hex");

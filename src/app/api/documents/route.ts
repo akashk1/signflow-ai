@@ -2,6 +2,7 @@ import { nanoid } from "nanoid";
 import { listDocuments, saveDocument, sha256, writePdf } from "@/lib/store";
 import { countPages } from "@/lib/pdf-text";
 import { fail, json } from "@/lib/http";
+import { DEMO_MAX_DOCUMENTS, getViewer, checkDemoLimit } from "@/lib/viewer";
 import type { SignDocument } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -9,10 +10,19 @@ export const runtime = "nodejs";
 const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function GET() {
-  return json(await listDocuments());
+  const viewer = await getViewer();
+  if (!viewer) return fail("Sign in to continue.", 401);
+  return json(await listDocuments(viewer.kind === "visitor" ? { workspaceId: viewer.workspaceId } : undefined));
 }
 
 export async function POST(req: Request) {
+  const viewer = await getViewer();
+  if (!viewer) return fail("Sign in to continue.", 401);
+  const workspaceId = viewer.kind === "visitor" ? viewer.workspaceId : undefined;
+  if (workspaceId && (await listDocuments({ workspaceId })).length >= DEMO_MAX_DOCUMENTS) {
+    return fail(`The demo keeps up to ${DEMO_MAX_DOCUMENTS} documents per visitor.`, 429);
+  }
+
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) return fail("Attach a PDF file.");
@@ -26,6 +36,9 @@ export async function POST(req: Request) {
   } catch {
     return fail("Could not read this PDF. It may be encrypted or damaged.");
   }
+  // Counted only for files that would actually be saved.
+  const limited = await checkDemoLimit("upload", workspaceId);
+  if (limited) return fail(limited, 429);
 
   const id = nanoid(12);
   const now = new Date().toISOString();
@@ -42,6 +55,7 @@ export async function POST(req: Request) {
     signers: [],
     fields: [],
     audit: [{ at: now, action: "created", actor: "Sender", detail: file.name }],
+    ...(workspaceId && { workspaceId }),
   };
   await saveDocument(doc);
   return json(doc, 201);

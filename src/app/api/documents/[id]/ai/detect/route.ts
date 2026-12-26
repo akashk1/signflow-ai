@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
-import { getDocument, readPdf, updateDocument } from "@/lib/store";
+import { readPdf, updateDocument } from "@/lib/store";
+import { getVisibleDocument, checkDemoLimit } from "@/lib/viewer";
 import { extractText } from "@/lib/pdf-text";
 import { describeError, detectFields } from "@/lib/ai";
 import { fail, json } from "@/lib/http";
@@ -11,9 +12,11 @@ export const maxDuration = 120;
 /** Finds signature/date/name blanks with AI, creates missing signers from the parties found, and replaces AI-placed fields. */
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const id = (await params).id;
-  const existing = await getDocument(id);
+  const existing = await getVisibleDocument(id);
   if (!existing) return fail("Not found", 404);
   if (existing.status !== "draft") return fail("This document has already been sent.", 409);
+  const limited = await checkDemoLimit("ai", existing.workspaceId);
+  if (limited) return fail(limited, 429);
 
   const pages = await extractText(await readPdf(id, "original"));
   if (!pages.some((p) => p.items.length)) {
